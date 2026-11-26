@@ -3,7 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 
-/** Project-site prefix, e.g. `/printswap` on GitHub Pages. Empty for local dev. */
+/** Path prefix. Empty serves the site at the domain root, including the custom domain. */
 function pagesBase(): '' | `/${string}` {
 	const raw = process.env.BASE_PATH?.trim() ?? '';
 	if (raw === '' || raw === '/') return '';

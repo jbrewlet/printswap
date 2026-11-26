@@ -6,7 +6,7 @@ Offline browser tool for merging Bambu Studio sliced `.gcode.3mf` / `.3mf` plate
 
 GitHub Actions publishes the static build to GitHub Pages on every push to `main`, and when that workflow is run manually. The deploy job starts only after check, test, lint, and the production build succeed in the same workflow. There is no local deploy command. Open:
 
-https://jbrewlet.github.io/printswap/
+https://swap.pdxcnc.com/
 
 That address serves the app only. Dropping a sliced plate reads it with the File API, merges it locally, and downloads a `.swap.3mf`. The plate is not sent to GitHub or any other server.
 
