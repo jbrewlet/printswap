@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CHITU_SWAP_GCODE_BLOCK } from '#lib/constants/swap-gcode.js';
 import { buildExportPayload } from './export-3mf.js';
 import {
 	assertStructuredCloneable,
@@ -40,6 +41,7 @@ describe('worker export payload', () => {
 		expect(payload.sliceInfoText).toContain('used_m="21.00"');
 		expect(payload.sliceInfoText).toContain('used_g="64.20"');
 		expect(payload.modelSettingsText).toBeDefined();
+		expect(payload.swapGcodeBlock).toBe(CHITU_SWAP_GCODE_BLOCK);
 	});
 
 	it('cloneExportPayloadForWorker fixes non-cloneable job arrays', async () => {

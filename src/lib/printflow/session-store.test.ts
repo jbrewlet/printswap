@@ -62,7 +62,11 @@ describe('saved plate session', () => {
 			loops: 2,
 			outputFileName: 'bed.swap.3mf',
 			outputNameEdited: false,
+			swapper: 'chitu',
 			entries: [{ entryId: 'e1', fileId: 'f1', plateIndex: 0, repeatCount: 2 }]
 		});
+		expect(sessionFromQueue([entry], 1, 'bed.swap.3mf', false, 'printflow').swapper).toBe(
+			'printflow'
+		);
 	});
 });

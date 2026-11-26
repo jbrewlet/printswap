@@ -1,3 +1,8 @@
+import {
+	DEFAULT_SWAPPER_ID,
+	normalizeSwapperId,
+	type SwapperId
+} from '#lib/constants/swap-gcode.js';
 import { ingest3mfFile } from './ingest.js';
 import type { QueueEntry } from './types.js';
 
@@ -22,6 +27,8 @@ export type StoredSession = {
 	loops: number;
 	outputFileName: string;
 	outputNameEdited: boolean;
+	/** Missing on sessions saved before the swapper choice existed. */
+	swapper?: SwapperId;
 	entries: StoredEntry[];
 };
 
@@ -29,12 +36,14 @@ export function sessionFromQueue(
 	queue: QueueEntry[],
 	loops: number,
 	outputFileName: string,
-	outputNameEdited: boolean
+	outputNameEdited: boolean,
+	swapper: SwapperId = DEFAULT_SWAPPER_ID
 ): StoredSession {
 	return {
 		loops: Math.max(1, Math.floor(loops) || 1),
 		outputFileName,
 		outputNameEdited,
+		swapper: normalizeSwapperId(swapper),
 		entries: queue.map((entry) => ({
 			entryId: entry.entryId,
 			fileId: entry.fileKey,
@@ -63,6 +72,7 @@ export function isStoredSession(value: unknown): value is StoredSession {
 		typeof session.loops === 'number' &&
 		typeof session.outputFileName === 'string' &&
 		typeof session.outputNameEdited === 'boolean' &&
+		(session.swapper === undefined || typeof session.swapper === 'string') &&
 		Array.isArray(session.entries) &&
 		session.entries.every(isStoredEntry)
 	);
@@ -170,6 +180,7 @@ function sessionFromQueueValues(session: StoredSession): StoredSession {
 		loops: Math.max(1, Math.floor(session.loops) || 1),
 		outputFileName: session.outputFileName,
 		outputNameEdited: session.outputNameEdited,
+		swapper: normalizeSwapperId(session.swapper),
 		entries: session.entries.map((entry) => ({
 			entryId: entry.entryId,
 			fileId: entry.fileId,

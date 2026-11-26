@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import JSZip from 'jszip';
 import SparkMD5 from 'spark-md5';
 import { describe, expect, it } from 'vitest';
-import { SWAP_GCODE_BLOCK } from '#lib/constants/swap-gcode.js';
+import { CHITU_SWAP_GCODE_BLOCK } from '#lib/constants/swap-gcode.js';
 import { localSample3mfPath } from '../../../e2e/local-sample.ts';
 import {
 	buildExportPayload,
@@ -56,8 +56,8 @@ describe('real local 3MF (manual sanity)', () => {
 		expect(slice).toMatch(/<filament\b[^>]*\bcolor="#[0-9A-Fa-f]+"/);
 		expect(slice).toMatch(/used_g="(?!0(?:\.00)?")[0-9.]+"/);
 		expect(slice).toContain('used_for_object="true"');
-		expect(merged!.split(SWAP_GCODE_BLOCK).length - 1).toBe(
-			countSwapInsertionsFromJobs(payload.jobs, 1)
+		expect(merged!.split(CHITU_SWAP_GCODE_BLOCK).length - 1).toBe(
+			Math.max(0, countSwapInsertionsFromJobs(payload.jobs, 1) - 1)
 		);
 		expect(md5).toBe(SparkMD5.hash(merged ?? ''));
 	});

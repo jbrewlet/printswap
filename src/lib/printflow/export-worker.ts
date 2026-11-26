@@ -1,3 +1,4 @@
+import { DEFAULT_SWAPPER_ID, type SwapperId } from '#lib/constants/swap-gcode.js';
 import { buildExportPayload, exportFlow3mfFromPayload } from './export-3mf.js';
 import type { ExportPayload } from './export-3mf.js';
 import {
@@ -19,9 +20,10 @@ export type ExportWorkerResponse =
 
 export async function buildWorkerExportPayload(
 	queue: QueueEntry[],
-	loopCount: number
+	loopCount: number,
+	swapperId: SwapperId = DEFAULT_SWAPPER_ID
 ): Promise<ExportPayload> {
-	const partial = await buildExportPayload(queue, loopCount);
+	const partial = await buildExportPayload(queue, loopCount, swapperId);
 	return cloneExportPayloadForWorker({
 		...partial,
 		jobs: plainJobsFromQueue(queue)
@@ -31,9 +33,10 @@ export async function buildWorkerExportPayload(
 export async function runExportInWorker(
 	queue: QueueEntry[],
 	loopCount: number,
-	onProgress: (percent: number) => void
+	onProgress: (percent: number) => void,
+	swapperId: SwapperId = DEFAULT_SWAPPER_ID
 ): Promise<Blob> {
-	const workerPayload = await buildWorkerExportPayload(queue, loopCount);
+	const workerPayload = await buildWorkerExportPayload(queue, loopCount, swapperId);
 	assertStructuredCloneable(workerPayload);
 
 	if (typeof Worker === 'undefined') {

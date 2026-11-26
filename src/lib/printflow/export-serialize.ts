@@ -41,6 +41,8 @@ export function cloneExportPayloadForWorker(payload: ExportPayload): ExportPaylo
 		modelSettingsText: payload.modelSettingsText,
 		sliceInfoText: payload.sliceInfoText,
 		loopCount: payload.loopCount,
+		swapGcodeBlock: payload.swapGcodeBlock,
+		swapAfterEachPlate: payload.swapAfterEachPlate,
 		jobs: payload.jobs.map(plainExportJob)
 	};
 }

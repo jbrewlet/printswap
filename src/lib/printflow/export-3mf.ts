@@ -1,6 +1,12 @@
 import JSZip from 'jszip';
 import SparkMD5 from 'spark-md5';
-import { MODEL_SETTINGS_SWAP, SWAP_GCODE_BLOCK } from '#lib/constants/swap-gcode.js';
+import {
+	DEFAULT_SWAPPER_ID,
+	MODEL_SETTINGS_SWAP,
+	SWAP_GCODE_BLOCK,
+	swapGcodeFor,
+	type SwapperId
+} from '#lib/constants/swap-gcode.js';
 import { stripAmsUnloadBlocks } from './ams-strip.js';
 import type { FilamentUsage, QueueEntry } from './types.js';
 import { parseXmlDocument } from './xml.js';
@@ -19,6 +25,13 @@ export type ExportPayload = {
 	sliceInfoText: string;
 	jobs: ExportJob[];
 	loopCount: number;
+	/** Plate-change G-code. Defaults to Chitu PlateCycler C1. */
+	swapGcodeBlock?: string;
+	/**
+	 * PrintFlow appends a swap after every plate, including the last.
+	 * Chitu swaps only between plates and keeps each plate's shutdown, so the bed turns off.
+	 */
+	swapAfterEachPlate?: boolean;
 };
 
 const FILAMENT_ATTRIBUTE_ORDER = [
@@ -179,6 +192,19 @@ export function buildSliceInfoConfig(originalXml: string, filaments: FilamentUsa
 	return new XMLSerializer().serializeToString(doc);
 }
 
+export function joinPlatesWithSwap(
+	blocks: string[],
+	swapGcodeBlock: string,
+	swapAfterEachPlate: boolean
+): string[] {
+	if (swapAfterEachPlate) {
+		return blocks.map((block) => block + swapGcodeBlock);
+	}
+	return blocks.map((block, index) =>
+		index === blocks.length - 1 ? block : block + swapGcodeBlock
+	);
+}
+
 function buildJobGcodeBlocksFromJobs(jobs: ExportJob[]): string[] {
 	const blocks: string[] = [];
 	for (const job of jobs) {
@@ -234,12 +260,13 @@ export async function exportFlow3mfFromPayload(
 	onProgress?.(25);
 
 	const jobBlocks = buildJobGcodeBlocksFromJobs(jobs);
-	const sequence = jobBlocks.map((block) => block + SWAP_GCODE_BLOCK);
-
-	let mergedParts: string[] = [];
+	const swapGcodeBlock = payload.swapGcodeBlock ?? swapGcodeFor(DEFAULT_SWAPPER_ID);
+	const swapAfterEachPlate = payload.swapAfterEachPlate ?? swapGcodeBlock === SWAP_GCODE_BLOCK;
+	const expanded: string[] = [];
 	for (let loop = 0; loop < loopCount; loop++) {
-		mergedParts = mergedParts.concat(sequence);
+		expanded.push(...jobBlocks);
 	}
+	let mergedParts = joinPlatesWithSwap(expanded, swapGcodeBlock, swapAfterEachPlate);
 
 	if (mergedParts.length === 0) {
 		throw new Error('No gcode blocks found for export.');
@@ -282,7 +309,8 @@ function findProjectSettingsZip(queue: QueueEntry[]): JSZip | undefined {
 
 export async function buildExportPayload(
 	queue: QueueEntry[],
-	loopCount: number
+	loopCount: number,
+	swapperId: SwapperId = DEFAULT_SWAPPER_ID
 ): Promise<ExportPayload> {
 	const baseZipArrayBuffer = await queue[0].zip.generateAsync({ type: 'arraybuffer' });
 	const projectZip = findProjectSettingsZip(queue);
@@ -311,16 +339,19 @@ export async function buildExportPayload(
 		modelSettingsText: buildSwapModelSettings(originalModelSettings),
 		sliceInfoText: buildSliceInfoConfig(originalSliceInfo, collectExportFilaments(jobs, loopCount)),
 		jobs,
-		loopCount
+		loopCount,
+		swapGcodeBlock: swapGcodeFor(swapperId),
+		swapAfterEachPlate: swapperId === 'printflow'
 	};
 }
 
 export async function exportFlow3mf(
 	queue: QueueEntry[],
 	loopCount: number,
-	onProgress?: ExportProgressCallback
+	onProgress?: ExportProgressCallback,
+	swapperId: SwapperId = DEFAULT_SWAPPER_ID
 ): Promise<Blob> {
-	const payload = await buildExportPayload(queue, loopCount);
+	const payload = await buildExportPayload(queue, loopCount, swapperId);
 	return exportFlow3mfFromPayload(payload, onProgress);
 }
 

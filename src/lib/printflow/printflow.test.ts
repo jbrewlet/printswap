@@ -1,7 +1,13 @@
 import JSZip from 'jszip';
 import SparkMD5 from 'spark-md5';
 import { describe, expect, it } from 'vitest';
-import { MODEL_SETTINGS_SWAP, SWAP_GCODE_BLOCK } from '#lib/constants/swap-gcode.js';
+import {
+	CHITU_SWAP_GCODE_BLOCK,
+	MODEL_SETTINGS_SWAP,
+	SWAP_GCODE_BLOCK,
+	normalizeSwapperId,
+	swapGcodeFor
+} from '#lib/constants/swap-gcode.js';
 import {
 	commentOutM620Line,
 	replaceAmsBlockWithSwapComment,
@@ -210,13 +216,88 @@ describe('export', () => {
 
 		const merged = await zip.file('Metadata/plate_1.gcode')?.async('string');
 		expect(merged).toBeTruthy();
-		const swapCount = merged!.split(SWAP_GCODE_BLOCK).length - 1;
-		expect(swapCount).toBe(countSwapInsertionsFromJobs(jobs, 2));
+		const swapCount = merged!.split(CHITU_SWAP_GCODE_BLOCK).length - 1;
+		expect(swapCount).toBe(countSwapInsertionsFromJobs(jobs, 2) - 1);
+		expect(merged!.endsWith('; end')).toBe(true);
+		expect(merged!.includes(SWAP_GCODE_BLOCK)).toBe(false);
 		expect(merged).toContain(';SWAP - AMS block removed');
 
 		const md5File = await zip.file('Metadata/plate_1.gcode.md5')?.async('string');
 		const expectedMd5 = SparkMD5.hash(merged ?? '');
 		expect(md5File).toBe(expectedMd5);
+	});
+
+	it('inserts the PrintFlow block when that swapper is selected', async () => {
+		const baseBlob = await buildSynthetic3mf();
+		const baseBuffer = await baseBlob.arrayBuffer();
+		const jobs: ExportJob[] = [
+			{
+				gcodeContent: sampleGcodeWithAms(),
+				repeatCount: 1,
+				filaments: [{ id: '1', type: 'PETG', color: '#f00', used_m: '1', used_g: '1' }]
+			}
+		];
+		const baseZip = await JSZip.loadAsync(baseBuffer);
+		const originalSlice = await baseZip.file('Metadata/slice_info.config')?.async('string');
+		const exported = await exportFlow3mfFromPayload({
+			baseZipArrayBuffer: baseBuffer,
+			projectSettingsText: null,
+			sliceInfoText: buildSliceInfoConfig(originalSlice!, jobs[0].filaments),
+			jobs,
+			loopCount: 1,
+			swapGcodeBlock: SWAP_GCODE_BLOCK
+		});
+		const zip = await JSZip.loadAsync(await exported.arrayBuffer());
+		const merged = await zip.file('Metadata/plate_1.gcode')?.async('string');
+		expect(merged!.split(SWAP_GCODE_BLOCK).length - 1).toBe(1);
+		expect(merged!.includes(CHITU_SWAP_GCODE_BLOCK)).toBe(false);
+	});
+});
+
+describe('chitu plate joins', () => {
+	const shutdown =
+		'G392 S0 ;turn off nozzle clog detect\nM140 S0 ; turn off bed\nM104 S0 ; turn off hotend\n';
+
+	it('turns the bed off before a swap and still swaps only between plates', async () => {
+		const baseBuffer = await (await buildSynthetic3mf()).arrayBuffer();
+		const gcode = `G1 X10\n${shutdown}`;
+		const jobs: ExportJob[] = [
+			{
+				gcodeContent: gcode,
+				repeatCount: 2,
+				filaments: [{ id: '1', type: 'PETG', color: '#f00', used_m: '1', used_g: '1' }]
+			}
+		];
+		const baseZip = await JSZip.loadAsync(baseBuffer);
+		const originalSlice = await baseZip.file('Metadata/slice_info.config')?.async('string');
+		const exported = await exportFlow3mfFromPayload({
+			baseZipArrayBuffer: baseBuffer,
+			projectSettingsText: null,
+			sliceInfoText: buildSliceInfoConfig(originalSlice!, jobs[0].filaments),
+			jobs,
+			loopCount: 1
+		});
+		const zip = await JSZip.loadAsync(await exported.arrayBuffer());
+		const merged = await zip.file('Metadata/plate_1.gcode')?.async('string');
+		const swapAt = merged!.indexOf(CHITU_SWAP_GCODE_BLOCK);
+		expect(merged!.split(CHITU_SWAP_GCODE_BLOCK).length - 1).toBe(1);
+		expect(merged!.indexOf('M140 S0 ; turn off bed')).toBeLessThan(swapAt);
+		expect(merged!.indexOf('M140 S0 ; turn off bed', swapAt)).toBeGreaterThan(swapAt);
+		expect(merged!.endsWith(shutdown)).toBe(true);
+	});
+});
+
+describe('swapper', () => {
+	it('defaults to the Chitu PlateCycler block', () => {
+		expect(normalizeSwapperId(undefined)).toBe('chitu');
+		expect(normalizeSwapperId('nope')).toBe('chitu');
+		expect(normalizeSwapperId('printflow')).toBe('printflow');
+		expect(swapGcodeFor('chitu')).toBe(CHITU_SWAP_GCODE_BLOCK);
+		expect(swapGcodeFor('printflow')).toBe(SWAP_GCODE_BLOCK);
+		expect(CHITU_SWAP_GCODE_BLOCK).toContain('G0 X275.5; trigger lift \\n');
+		expect(CHITU_SWAP_GCODE_BLOCK).toContain(
+			'G0 Y-1 X-1 F5000; slide previous plate and hook new plate\\n'
+		);
 	});
 });
 

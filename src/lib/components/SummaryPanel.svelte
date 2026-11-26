@@ -1,10 +1,13 @@
 <script lang="ts">
+	import SwapperSwitch from '#lib/components/SwapperSwitch.svelte';
+	import { DEFAULT_SWAPPER_ID, swapperOption, type SwapperId } from '#lib/constants/swap-gcode.js';
 	import { formatDuration } from '#lib/printflow/time.js';
 	import type { QueueStats, SlotStat } from '#lib/printflow/types.js';
 
 	let {
 		stats,
 		slots,
+		swapper = $bindable(DEFAULT_SWAPPER_ID),
 		loops = $bindable(1),
 		outputFileName = $bindable(''),
 		disabledGenerate = false,
@@ -17,6 +20,7 @@
 	}: {
 		stats: QueueStats;
 		slots: SlotStat[];
+		swapper?: SwapperId;
 		loops?: number;
 		outputFileName?: string;
 		disabledGenerate?: boolean;
@@ -38,6 +42,7 @@
 	);
 
 	const progress = $derived(Math.min(100, Math.max(0, Math.round(exportProgress))));
+	const selectedSwapper = $derived(swapperOption(swapper));
 
 	function slotShare(slot: SlotStat): number {
 		return stats.totalMaterialGrams > 0 ? (slot.grams / stats.totalMaterialGrams) * 100 : 0;
@@ -125,6 +130,18 @@
 				</div>
 			</div>
 			<p id="loops-help" class="mt-1 text-xs text-ink-3">Run the whole queue again</p>
+			<div class="mt-3 flex items-center justify-between gap-3 border-t border-brand-line pt-3">
+				<span class="text-sm font-semibold text-ink">Swapper</span>
+				<SwapperSwitch bind:value={swapper} disabled={exporting} />
+			</div>
+			<p class="mt-2 text-xs text-pretty text-ink-3">
+				<a
+					class="font-semibold text-brand-ink"
+					href={selectedSwapper.href}
+					target="_blank"
+					rel="noopener noreferrer">{selectedSwapper.product}</a
+				>. {selectedSwapper.hint}
+			</p>
 		</div>
 
 		<p class="eyebrow mt-5">Total print time</p>

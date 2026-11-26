@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import JSZip from 'jszip';
 import { expect, test } from '@playwright/test';
-import { SWAP_GCODE_BLOCK } from '../src/lib/constants/swap-gcode.ts';
+import { CHITU_SWAP_GCODE_BLOCK } from '../src/lib/constants/swap-gcode.ts';
 import { swapOutputFileName } from '../src/lib/printflow/filename.ts';
 import { localSample3mfPath } from './local-sample.ts';
 
@@ -27,8 +27,16 @@ test.describe('Generate flow export', () => {
 
 		await page.goto('/');
 
+		await expect(page.getByRole('button', { name: 'Chitu', exact: true })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
 		await page.getByTestId('file-input').setInputFiles(REAL_3MF);
 		await expect(page.getByRole('list', { name: 'Plate queue' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Chitu', exact: true })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
 
 		await page.getByTestId('loops-input').fill('2');
 
@@ -46,8 +54,12 @@ test.describe('Generate flow export', () => {
 		expect(merged).toBeTruthy();
 
 		const plateCount = await page.locator('ul[aria-label="Plate queue"] > li').count();
-		const swapCount = merged!.split(SWAP_GCODE_BLOCK).length - 1;
-		expect(swapCount).toBe(plateCount * 2);
+		await expect(page.getByRole('button', { name: 'Chitu', exact: true })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		const swapCount = merged!.split(CHITU_SWAP_GCODE_BLOCK).length - 1;
+		expect(swapCount).toBe(Math.max(0, plateCount * 2 - 1));
 
 		expect(consoleErrors).toEqual([]);
 	});

@@ -2,6 +2,13 @@
 	import DropZone from '#lib/components/DropZone.svelte';
 	import PlateCard from '#lib/components/PlateCard.svelte';
 	import SummaryPanel from '#lib/components/SummaryPanel.svelte';
+	import SwapperSwitch from '#lib/components/SwapperSwitch.svelte';
+	import {
+		DEFAULT_SWAPPER_ID,
+		normalizeSwapperId,
+		swapperOption,
+		type SwapperId
+	} from '#lib/constants/swap-gcode.js';
 	import { normalizeOutputFileName, swapOutputFileName } from '#lib/printflow/filename.js';
 	import { runExportInWorker } from '#lib/printflow/export-worker.js';
 	import { IngestError, ingest3mfFile } from '#lib/printflow/ingest.js';
@@ -25,6 +32,7 @@
 	import { onMount } from 'svelte';
 
 	let queue = $state<QueueEntry[]>([]);
+	let swapper = $state<SwapperId>(DEFAULT_SWAPPER_ID);
 	let loops = $state(1);
 	let outputFileName = $state('');
 	let outputNameEdited = $state(false);
@@ -44,6 +52,7 @@
 		queue.length > 0 ? swapOutputFileName(queue[0].fileName) : ''
 	);
 	const hasQueue = $derived(queue.length > 0);
+	const selectedSwapper = $derived(swapperOption(swapper));
 
 	$effect(() => {
 		if (!sessionReady) return;
@@ -58,7 +67,7 @@
 	});
 
 	$effect(() => {
-		const snapshot = sessionFromQueue(queue, loops, outputFileName, outputNameEdited);
+		const snapshot = sessionFromQueue(queue, loops, outputFileName, outputNameEdited, swapper);
 		void plateRevision;
 		if (!sessionReady || !storageWritable || demoActive || suspendPersist) return;
 		void writeSession(snapshot).catch(() => {
@@ -130,6 +139,9 @@
 		try {
 			const saved = await readSession();
 			storageWritable = true;
+			if (saved) {
+				swapper = normalizeSwapperId(saved.session.swapper);
+			}
 			if (saved && saved.session.entries.length > 0) {
 				const restored = await restoreQueue(saved.session, saved.files);
 				if (restored.length > 0) {
@@ -251,9 +263,14 @@
 		try {
 			const loopCount = Math.max(1, Math.floor(loops));
 			const fileName = commitOutputFileName();
-			const blob = await runExportInWorker(queue, loopCount, (percent) => {
-				exportProgress = percent;
-			});
+			const blob = await runExportInWorker(
+				queue,
+				loopCount,
+				(percent) => {
+					exportProgress = percent;
+				},
+				swapper
+			);
 
 			const url = URL.createObjectURL(blob);
 			const anchor = document.createElement('a');
@@ -336,12 +353,18 @@
 
 			{#if !hasQueue}
 				<section class="mx-auto max-w-3xl pt-4 text-center sm:pt-10">
-					<span
-						class="inline-flex items-center gap-2 rounded-full border border-brand-line bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-ink"
-					>
-						<span class="size-1.5 rounded-full bg-brand"></span>
-						A1 + mechanical plate changer
-					</span>
+					<div class="flex flex-col items-center gap-2">
+						<p class="eyebrow">A1 plate swapper</p>
+						<SwapperSwitch bind:value={swapper} />
+						<p class="max-w-md text-sm text-pretty text-ink-3">
+							<a
+								class="font-semibold text-brand-ink"
+								href={selectedSwapper.href}
+								target="_blank"
+								rel="noopener noreferrer">{selectedSwapper.product}</a
+							>. {selectedSwapper.hint}
+						</p>
+					</div>
 					<h2
 						class="mt-4 text-[32px] leading-[1.1] font-bold tracking-tight text-balance text-ink sm:text-5xl"
 					>
@@ -428,6 +451,7 @@
 						<SummaryPanel
 							stats={queueStats}
 							slots={slotStats}
+							bind:swapper
 							bind:loops
 							bind:outputFileName
 							onOutputNameEdit={markOutputNameEdited}
