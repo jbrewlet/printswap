@@ -139,7 +139,7 @@
 					class="font-semibold text-brand-ink"
 					href={selectedSwapper.href}
 					target="_blank"
-					rel="noopener noreferrer">{selectedSwapper.product}</a
+					rel="external noopener noreferrer">{selectedSwapper.product}</a
 				>. {selectedSwapper.hint}
 			</p>
 		</div>
